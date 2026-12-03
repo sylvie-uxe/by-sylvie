@@ -6,7 +6,7 @@
   /* Distance from the viewport top to the top of the lime. Set by the renderer. */
   --fill-top: 100%;
 
-  --font-sans: 'Raleway Variable', Raleway, 'Helvetica Neue', Helvetica, Arial, sans-serif;
+  --font-sans: 'Archivo Variable', Archivo, 'Helvetica Neue', Helvetica, Arial, sans-serif;
 
   color-scheme: dark;
 }
@@ -73,8 +73,8 @@ body {
 .title {
   margin: 0 0 0.6em;
   font-family: var(--font-sans);
-  /* "by-sylvie.com" is about 6.4em wide: 12vw keeps it on one line down to 320px screens. */
-  font-size: clamp(1.75rem, 12vw, 9rem);
+  /* "by-sylvie.com" is about 7em wide: 11.5vw keeps it on one line down to 320px screens. */
+  font-size: clamp(1.75rem, 11.5vw, 9rem);
   font-weight: 900;
   line-height: 0.95;
   letter-spacing: -0.03em;
@@ -88,6 +88,13 @@ body {
   font-weight: 300;
   line-height: 1.6;
   text-wrap: balance;
+}
+
+.subtitle--date {
+  margin-top: 1.25em;
+  font-size: clamp(0.75rem, 1.5vw, 0.95rem);
+  font-weight: 200;
+  letter-spacing: 0.04em;
 }
 
 .sr-only {
