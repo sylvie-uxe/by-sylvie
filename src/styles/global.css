@@ -6,8 +6,7 @@
   /* Distance from the viewport top to the top of the lime. Set by the renderer. */
   --fill-top: 100%;
 
-  --font-title: 'Helvetica Neue', Helvetica, Arial, system-ui, sans-serif;
-  --font-mono: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+  --font-sans: 'Raleway Variable', Raleway, 'Helvetica Neue', Helvetica, Arial, sans-serif;
 
   color-scheme: dark;
 }
@@ -48,6 +47,10 @@ body {
   height: 100%;
 }
 
+.hero-layers {
+  display: contents;
+}
+
 .hero {
   position: absolute;
   inset: 0;
@@ -69,18 +72,22 @@ body {
 
 .title {
   margin: 0 0 0.6em;
-  font-family: var(--font-title);
-  font-size: clamp(3rem, 12vw, 9rem);
-  font-weight: 700;
+  font-family: var(--font-sans);
+  /* "by-sylvie.com" is about 6.4em wide: 12vw keeps it on one line down to 320px screens. */
+  font-size: clamp(1.75rem, 12vw, 9rem);
+  font-weight: 900;
   line-height: 0.95;
   letter-spacing: -0.03em;
+  white-space: nowrap;
 }
 
 .subtitle {
   margin: 0;
-  font-family: var(--font-mono);
+  font-family: var(--font-sans);
   font-size: clamp(0.95rem, 2.2vw, 1.35rem);
+  font-weight: 300;
   line-height: 1.6;
+  text-wrap: balance;
 }
 
 .sr-only {
