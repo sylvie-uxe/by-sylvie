@@ -5,7 +5,7 @@ import { useRef } from 'react';
 gsap.registerPlugin(useGSAP);
 
 /** Wait for these faces before the intro, so the text doesn't swap fonts mid-fade. */
-const FONTS = ['700 1em "Archivo Variable"', '300 1em "Archivo Variable"'];
+const FONTS = ['italic 400 1em "DM Serif Display"', '300 1em "DM Sans Variable"'];
 
 /** Longest wait for the fonts before the intro plays anyway, in ms. */
 const FONT_WAIT_MS = 1500;
@@ -19,7 +19,8 @@ function Copy({ decorative = false }: { decorative?: boolean }) {
   const Line = decorative ? 'div' : 'p';
   return (
     <>
-      <Title className="title">by-sylvie.com</Title>
+      <Title className="title">by sylvie</Title>
+      <Line className="subtitle">Time is ticking.</Line>
       <Line className="subtitle">Lime is trickling.</Line>
       <Line className="subtitle">Come back when the darkness is gone.</Line>
       <Line className="subtitle subtitle--date">May 2027</Line>
