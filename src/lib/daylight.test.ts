@@ -29,6 +29,12 @@ describe('daylight', () => {
     expect(mix('#000000', '#ffffff', 0.5)).toBe('#808080');
   });
 
+  it('reads short colours, as the build writes them', () => {
+    expect(mix('#111', LIME, 0)).toBe(DARK);
+    expect(mix('#111', LIME, 1)).toBe(LIME);
+    expect(contrast('#111', LIME)).toBe(contrast(DARK, LIME));
+  });
+
   it('measures contrast', () => {
     expect(contrast('#000000', '#ffffff')).toBeCloseTo(21, 5);
     expect(contrast(LIME, LIME)).toBe(1);
