@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { DEADLINE, START } from '../config';
-import { makeParticles, totalParticles } from './particles';
+import { makeParticles, placeAround, totalParticles } from './particles';
 
 describe('totalParticles', () => {
   it('holds a few particles per day of the countdown', () => {
@@ -33,5 +33,27 @@ describe('makeParticles', () => {
     let lower = 0;
     for (let i = 0; i < set.count; i++) if (set.y[i] > 0.5) lower++;
     expect(lower / set.count).toBeGreaterThan(0.55);
+  });
+});
+
+describe('placeAround', () => {
+  const set = makeParticles(2000, 2027);
+  const box = { left: 300, top: 300, right: 700, bottom: 400 };
+
+  it('leaves the boxes empty and everything else where it was', () => {
+    const { x, y } = placeAround(set, 1000, 800, [box], 2027);
+    let moved = 0;
+    for (let i = 0; i < set.count; i++) {
+      const inside = (px: number, py: number) => px > 300 && px < 700 && py > 300 && py < 400;
+      expect(inside(x[i], y[i])).toBe(false);
+      if (inside(set.x[i] * 1000, set.y[i] * 800)) moved++;
+      else expect(x[i]).toBeCloseTo(set.x[i] * 1000, 2);
+    }
+    expect(moved).toBeGreaterThan(0);
+  });
+
+  it('finishes even when the boxes cover the screen', () => {
+    const all = { left: -1, top: -1, right: 2000, bottom: 2000 };
+    expect(placeAround(set, 1000, 800, [all], 2027).x).toHaveLength(2000);
   });
 });

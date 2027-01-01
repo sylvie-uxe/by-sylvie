@@ -1,6 +1,9 @@
 import type { Clock } from '../lib/clock';
 import { cellDueAt, filledCount, type Countdown } from '../lib/countdown';
-import type { ParticleSet } from '../lib/particles';
+import { placeAround, type Box, type ParticleSet } from '../lib/particles';
+import { cursorPush, type Cursor } from './cursor';
+import { fillDot } from './dot';
+import { TextParticles, visualRuns, type TextMotion } from './TextParticles';
 
 export interface ParticleRendererOptions {
   canvas: HTMLCanvasElement;
@@ -12,10 +15,14 @@ export interface ParticleRendererOptions {
   motion: {
     spring: number;
     damping: number;
-    gravity: number;
-    cursorRadius: number;
-    cursorForce: number;
+    fallSpring: number;
+    fallDamping: number;
   };
+  cursor: Cursor;
+  /** The message's lines, drawn as dots among the particles once showText() is called. */
+  lines: HTMLElement[];
+  textMotion: TextMotion;
+  seed: number;
   reducedMotion: boolean;
 }
 
@@ -31,12 +38,16 @@ const ARRIVAL_DELAY_MS = 900;
 const ARRIVAL_STAGGER_MS = 260;
 const ARRIVAL_SPAN_MS = 5000;
 
+/** Particles rest at least this far from the message, so nothing blurs the words, CSS px. */
+const TEXT_MARGIN = 9;
+
 /** Longest frame step, so a slow frame doesn't fling particles. */
 const MAX_DT = 1 / 30;
 
 /**
  * Lime particles drifting gently around their resting spots. New ones fall from the top
  * when the countdown says so; the cursor pushes nearby particles away and they spring back.
+ * The message's dots share the same canvas and cursor: everything is on one plane.
  * Runs outside React. The animation loop pauses while the tab is hidden.
  */
 export class ParticleRenderer {
@@ -46,6 +57,16 @@ export class ParticleRenderer {
   private height = 0;
   private dpr = 1;
   private color = '#b6f23a';
+  private darkColor = '#111111';
+  /** The background is bright, so the message is drawn dark. */
+  private bright = false;
+
+  private text: TextParticles | null = null;
+  /** Where the message was when the resting spots were last worked out. */
+  private placement = '';
+  /** Resting spots, CSS px. */
+  private hx: Float32Array = new Float32Array(0);
+  private hy: Float32Array = new Float32Array(0);
 
   /** How many particles have arrived so far. */
   private arrived = 0;
@@ -76,9 +97,9 @@ export class ParticleRenderer {
     this.state = new Uint8Array(n);
     this.releaseAt = new Float64Array(n);
     this.reducedMotion = opts.reducedMotion;
-    this.color =
-      getComputedStyle(document.documentElement).getPropertyValue('--color-lime').trim() ||
-      this.color;
+    const style = getComputedStyle(document.documentElement);
+    this.color = style.getPropertyValue('--color-accent').trim() || this.color;
+    this.darkColor = style.getPropertyValue('--color-dark').trim() || this.darkColor;
 
     window.addEventListener('pointermove', this.onPointerMove, { passive: true });
     window.addEventListener('pointerdown', this.onPointerMove, { passive: true });
@@ -94,13 +115,18 @@ export class ParticleRenderer {
 
   resize(width: number, height: number): void {
     const dpr = window.devicePixelRatio || 1;
-    if (width === this.width && height === this.height && dpr === this.dpr) return;
+    if (width === this.width && height === this.height && dpr === this.dpr) {
+      // Same screen, but the message may have moved (a late font).
+      this.place();
+      return;
+    }
     const first = this.width === 0;
     this.width = width;
     this.height = height;
     this.dpr = dpr;
     this.opts.canvas.width = Math.max(1, Math.round(width * dpr));
     this.opts.canvas.height = Math.max(1, Math.round(height * dpr));
+    this.place();
     if (!first) {
       // Resting spots scale with the screen: move resting particles straight to their new spots.
       for (let i = 0; i < this.arrived; i++) {
@@ -114,12 +140,52 @@ export class ParticleRenderer {
     this.draw(performance.now());
   }
 
+  /** Bring in the message. Call once its font is ready, so the dots take the right shapes. */
+  showText(): void {
+    this.place();
+    this.text = new TextParticles(this.opts.lines, this.opts.textMotion, this.opts.seed);
+    this.text.layout(this.opts.canvas.getBoundingClientRect());
+    if (!this.reducedMotion) this.text.scatter();
+    this.draw(performance.now());
+  }
+
+  /**
+   * Work out the resting spots, around the message. Does nothing if neither the screen nor the
+   * message has moved, so dots in flight (the intro) aren't cut short.
+   */
+  private place(): void {
+    const origin = this.opts.canvas.getBoundingClientRect();
+    const boxes: Box[] = this.opts.lines.flatMap(visualRuns).map(({ rect }) => ({
+      left: rect.left - origin.left - TEXT_MARGIN,
+      top: rect.top - origin.top - TEXT_MARGIN,
+      right: rect.right - origin.left + TEXT_MARGIN,
+      bottom: rect.bottom - origin.top + TEXT_MARGIN,
+    }));
+    const placement = JSON.stringify([this.width, this.height, boxes]);
+    if (placement === this.placement) return;
+    this.placement = placement;
+    const { particles, seed } = this.opts;
+    ({ x: this.hx, y: this.hy } = placeAround(particles, this.width, this.height, boxes, seed));
+    this.text?.layout(origin);
+    if (this.reducedMotion) {
+      for (let i = 0; i < this.arrived; i++) this.rest(i);
+      this.draw(performance.now());
+    }
+  }
+
+  setBright(value: boolean): void {
+    if (value === this.bright) return;
+    this.bright = value;
+    this.draw(performance.now());
+  }
+
   setReducedMotion(value: boolean): void {
     if (value === this.reducedMotion) return;
     this.reducedMotion = value;
     if (value) {
       // Everything goes to rest, still.
       for (let i = 0; i < this.arrived; i++) this.rest(i);
+      this.text?.rest();
       this.stop();
       this.draw(performance.now());
     } else {
@@ -148,6 +214,7 @@ export class ParticleRenderer {
    * fall in one after another; older ones are already resting. Later, each new one falls.
    */
   private arrive(target: number, onLoad = false): void {
+    const { fallSpring, fallDamping } = this.opts.motion;
     const now = performance.now();
     const clockNow = this.opts.clock.now();
     let queued = 0;
@@ -169,7 +236,8 @@ export class ParticleRenderer {
         this.px[i] = this.homeX(i, 0);
         this.py[i] = -10 - (i % 5) * 8;
         this.vx[i] = 0;
-        this.vy[i] = 0;
+        // At this speed the damping already outweighs the pull, so it only ever slows down.
+        this.vy[i] = (this.homeY(i, 0) - this.py[i]) * (fallSpring / fallDamping);
         this.releaseAt[i] = onLoad ? now + ARRIVAL_DELAY_MS + queued * stagger : now;
         queued++;
       } else {
@@ -206,7 +274,7 @@ export class ParticleRenderer {
   private homeX(i: number, t: number): number {
     const p = this.opts.particles;
     const drift = this.reducedMotion ? 0 : p.amp[i] * Math.sin(t * p.speed[i] + p.phase[i]);
-    return p.x[i] * this.width + drift;
+    return this.hx[i] + drift;
   }
 
   private homeY(i: number, t: number): number {
@@ -214,7 +282,7 @@ export class ParticleRenderer {
     const drift = this.reducedMotion
       ? 0
       : p.amp[i] * 0.8 * Math.cos(t * p.speed[i] * 0.83 + p.phase[i] * 1.7);
-    return p.y[i] * this.height + drift;
+    return this.hy[i] + drift;
   }
 
   private start(): void {
@@ -238,10 +306,11 @@ export class ParticleRenderer {
   };
 
   private step(now: number, dt: number): void {
-    const { spring, damping, gravity, cursorRadius, cursorForce } = this.opts.motion;
+    const { spring, damping, fallSpring, fallDamping } = this.opts.motion;
+    const { cursor } = this.opts;
+    const { pointer } = this;
     const t = now / 1000;
-    const { x: mx, y: my, active } = this.pointer;
-    const r2 = cursorRadius * cursorRadius;
+    this.text?.step(now, dt, pointer, cursor);
 
     for (let i = 0; i < this.arrived; i++) {
       const s = this.state[i];
@@ -252,16 +321,15 @@ export class ParticleRenderer {
       if (s === FALLING) {
         if (now < this.releaseAt[i]) continue;
         const hy = this.homeY(i, t);
-        ay = gravity;
-        ax = (this.homeX(i, t) - this.px[i]) * 2;
+        ax = (this.homeX(i, t) - this.px[i]) * fallSpring - this.vx[i] * fallDamping;
+        ay = (hy - this.py[i]) * fallSpring - this.vy[i] * fallDamping;
         this.vy[i] += ay * dt;
         this.vx[i] += ax * dt;
         this.px[i] += this.vx[i] * dt;
         this.py[i] += this.vy[i] * dt;
-        if (this.py[i] >= hy) {
-          // Land with a small bounce, then the spring takes over.
-          this.py[i] = hy;
-          this.vy[i] *= -0.22;
+        // Landed: at its spot, or (a short fall to a drifting spot) stopped just above it.
+        if (this.py[i] >= hy || this.vy[i] <= 0) {
+          // It usually still has a little speed: the resting spring catches it, a slight bounce.
           this.state[i] = RESTING;
         }
         continue;
@@ -270,18 +338,9 @@ export class ParticleRenderer {
       ax = (this.homeX(i, t) - this.px[i]) * spring - this.vx[i] * damping;
       ay = (this.homeY(i, t) - this.py[i]) * spring - this.vy[i] * damping;
 
-      if (active) {
-        const dx = this.px[i] - mx;
-        const dy = this.py[i] - my;
-        const d2 = dx * dx + dy * dy;
-        if (d2 < r2 && d2 > 0.01) {
-          const d = Math.sqrt(d2);
-          const falloff = 1 - d / cursorRadius;
-          const f = cursorForce * falloff * falloff;
-          ax += (dx / d) * f;
-          ay += (dy / d) * f;
-        }
-      }
+      const f = spring * cursorPush(this.px[i], this.py[i], pointer, cursor);
+      ax += (this.px[i] - pointer.x) * f;
+      ay += (this.py[i] - pointer.y) * f;
 
       this.vx[i] += ax * dt;
       this.vy[i] += ay * dt;
@@ -301,10 +360,10 @@ export class ParticleRenderer {
       const s = this.state[i];
       if (s === HIDDEN || (s === FALLING && now < this.releaseAt[i])) continue;
       const size = p.size[i] * d;
-      ctx.globalAlpha = p.alpha[i];
-      ctx.fillRect(this.px[i] * d - size / 2, this.py[i] * d - size / 2, size, size);
+      fillDot(ctx, this.px[i] * d, this.py[i] * d, size);
     }
-    ctx.globalAlpha = 1;
+    if (this.bright) ctx.fillStyle = this.darkColor;
+    this.text?.draw(ctx, d, now, this.reducedMotion);
   }
 
   // --- events ---------------------------------------------------------------------------

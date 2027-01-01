@@ -1,25 +1,23 @@
 import { useGSAP } from '@gsap/react';
 import gsap from 'gsap';
-import { useRef } from 'react';
+import { useRef, type Ref } from 'react';
 import logo from '../assets/logo.svg';
+import { fontReady } from '../lib/font';
 
 gsap.registerPlugin(useGSAP);
-
-/** Wait for the typeface before the intro, so the text doesn't swap fonts mid-fade. */
-const FONT = '400 1em "Raleway Variable"';
-
-/** Longest wait for the font before the intro plays anyway, in ms. */
-const FONT_WAIT_MS = 1500;
 
 const LINES = ['Time is ticking.', 'Lime is trickling.', 'Come back when the darkness is gone.'];
 
 /**
  * Logo top left, the message in the middle, and the launch date at the bottom.
  *
- * Intro: the message lines rise in turn, then the date fades in.
- * Skipped when the visitor prefers reduced motion.
+ * The message is transparent here: ParticleField draws it as dots, using this text for the
+ * layout, and screen readers and search engines read it.
+ *
+ * Intro: the logo fades in, the message gathers out of dots, then the date fades in. Skipped
+ * when the visitor prefers reduced motion.
  */
-export function Hero() {
+export function Hero({ message }: { message: Ref<HTMLParagraphElement> }) {
   const root = useRef<HTMLDivElement>(null);
 
   useGSAP(
@@ -29,34 +27,21 @@ export function Hero() {
       mm.add('(prefers-reduced-motion: no-preference)', (ctx) => {
         let active = true;
         // Hidden before the first paint, so the text never flashes in the fallback font.
-        gsap.set('.message__line, .date, .brand', { autoAlpha: 0 });
+        gsap.set('.date, .brand', { autoAlpha: 0 });
 
-        let timer = 0;
-        const timeout = new Promise((resolve) => {
-          timer = window.setTimeout(resolve, FONT_WAIT_MS);
-        });
-
-        Promise.race([document.fonts.load(FONT), timeout])
-          .catch(() => undefined)
-          .then(() => {
-            if (!active) return;
-            ctx.add(() => {
-              gsap
-                .timeline()
-                .to('.brand', { autoAlpha: 1, duration: 0.8, ease: 'power2.out' })
-                .fromTo(
-                  '.message__line',
-                  { y: 12, autoAlpha: 0 },
-                  { y: 0, autoAlpha: 1, duration: 0.8, ease: 'power3.out', stagger: 0.18 },
-                  0.2,
-                )
-                .to('.date', { autoAlpha: 1, duration: 1, ease: 'power2.out' }, '-=0.2');
-            });
+        // Wait for the typeface, like the message does, so the whole intro stays in step.
+        fontReady().then(() => {
+          if (!active) return;
+          ctx.add(() => {
+            gsap
+              .timeline()
+              .to('.brand', { autoAlpha: 1, duration: 0.8, ease: 'power2.out' })
+              .to('.date', { autoAlpha: 1, duration: 1, ease: 'power2.out' }, 1.15);
           });
+        });
 
         return () => {
           active = false;
-          window.clearTimeout(timer);
         };
       });
     },
@@ -72,7 +57,7 @@ export function Hero() {
       </header>
 
       <div className="message">
-        <p className="message__text">
+        <p ref={message} className="message__text">
           {LINES.map((line) => (
             <span key={line} className="message__line">
               {line}
@@ -82,7 +67,7 @@ export function Hero() {
       </div>
 
       <p className="date">
-        <time dateTime="2027-05">May 2027</time>
+        <time dateTime="2027-05">may 2027</time>
       </p>
     </div>
   );

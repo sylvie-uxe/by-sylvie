@@ -1,7 +1,7 @@
 :root {
   --color-dark: #111111;
   --color-ink: #f2f0ec;
-  /* Lime: the site's colour, used by the particles, the logo's bar and the date. */
+  /* Lime: the site's colour, used by the particles, the message and the logo's bar. */
   --color-lime: #b6f23a;
   --color-accent: var(--color-lime);
 
@@ -24,7 +24,8 @@ body,
 }
 
 body {
-  background: var(--color-dark);
+  /* Brightens from dark to lime with the countdown: see useDaylight. */
+  background: var(--color-background, var(--color-dark));
   color: var(--color-ink);
   font-family: var(--font-sans);
   overflow: hidden;
@@ -37,6 +38,19 @@ body {
   width: 100vw;
   height: 100dvh;
   overflow: hidden;
+}
+
+/* Once the background is bright, the logo and the date turn dark (and the message, in the canvas). */
+.stage--bright {
+  --color-ink: var(--color-dark);
+}
+
+.stage--bright .brand__title img {
+  filter: brightness(0);
+}
+
+.stage--bright .date {
+  text-shadow: none;
 }
 
 /* Film grain over everything, like a photo print. */
@@ -92,14 +106,14 @@ body {
   transform: translate(-50%, -50%);
   text-align: left;
   white-space: nowrap;
-  text-shadow: 0 0 14px rgba(0, 0, 0, 0.85);
 }
 
 .message__text {
   display: flex;
   flex-direction: column;
   margin: 0;
-  color: var(--color-ink);
+  /* Drawn as dots in the particle field (ParticleField). */
+  color: transparent;
 }
 
 .date {
@@ -109,10 +123,9 @@ body {
   right: 0;
   margin: 0;
   text-align: center;
-  color: var(--color-accent);
+  color: var(--color-ink);
   font-size: 16px;
   letter-spacing: 0.02em;
-  text-transform: uppercase;
   text-shadow: 0 0 14px rgba(0, 0, 0, 0.85);
 }
 
