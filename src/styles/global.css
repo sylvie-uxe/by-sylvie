@@ -1,13 +1,11 @@
 :root {
-  --color-dark: #111110;
-  --color-lime: #b6f23a;
-  --color-ink: #edede6;
+  --color-dark: #111111;
+  --color-ink: #f2f0ec;
+  --color-echo: rgba(242, 240, 236, 0.28);
+  /* Fire red: 2027 is the year of the Fire Goat. Same red as the logo's bar. */
+  --color-accent: #e8362b;
 
-  /* Distance from the viewport top to the top of the lime. Set by the renderer. */
-  --fill-top: 100%;
-
-  --font-serif: 'DM Serif Display', Georgia, 'Times New Roman', serif;
-  --font-sans: 'DM Sans Variable', 'DM Sans', 'Helvetica Neue', Helvetica, Arial, sans-serif;
+  --font-sans: 'Raleway Variable', Raleway, 'Helvetica Neue', Helvetica, Arial, sans-serif;
 
   color-scheme: dark;
 }
@@ -28,6 +26,7 @@ body,
 body {
   background: var(--color-dark);
   color: var(--color-ink);
+  font-family: var(--font-sans);
   overflow: hidden;
   -webkit-font-smoothing: antialiased;
 }
@@ -40,72 +39,108 @@ body {
   overflow: hidden;
 }
 
+/* Film grain over everything, like a photo print. */
+.stage::after {
+  content: '';
+  position: absolute;
+  inset: -50%;
+  pointer-events: none;
+  opacity: 0.09;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 1.4 -0.2'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+
 .field {
   position: absolute;
   inset: 0;
   display: block;
   width: 100%;
   height: 100%;
+  opacity: 0;
+  transition: opacity 1.2s ease;
 }
 
-.hero-layers {
-  display: contents;
+.field.is-ready {
+  opacity: 1;
 }
 
 .hero {
   position: absolute;
   inset: 0;
-  display: grid;
-  place-content: center;
-  padding: 0 1.5rem;
-  text-align: center;
   pointer-events: none;
+  font-size: 18px;
+  font-weight: 400;
+  line-height: 1.22;
 }
 
-.hero--ink {
+.brand {
+  position: absolute;
+  top: 28px;
+  left: 26px;
+  pointer-events: auto;
+}
+
+.brand__title {
+  margin: 0;
+  line-height: 0;
+}
+
+.brand__title img {
+  display: block;
+  width: 110px;
+  height: auto;
+}
+
+/* The message block sits in the middle; its left edge is shared by the echo and the text. */
+.message {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  text-align: left;
+  white-space: nowrap;
+  text-shadow: 0 0 14px rgba(0, 0, 0, 0.85);
+}
+
+.echo,
+.message__text {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+}
+
+.echo {
+  color: var(--color-echo);
+}
+
+.message__text {
   color: var(--color-ink);
 }
 
-.hero--dark {
-  color: var(--color-dark);
-  clip-path: inset(var(--fill-top) 0 0 0);
-}
-
-.title {
-  margin: 0 0 0.6em;
-  font-family: var(--font-serif);
-  /* "by sylvie" is about 3.7em wide: 20vw fills phones without crowding the edges. */
-  font-size: clamp(3rem, 20vw, 11rem);
-  font-style: italic;
-  font-weight: 400;
-  line-height: 0.95;
-  white-space: nowrap;
-}
-
-.subtitle {
-  margin: 0;
-  font-family: var(--font-sans);
-  font-size: clamp(0.95rem, 2.2vw, 1.35rem);
-  font-weight: 300;
-  line-height: 1.6;
-  text-wrap: balance;
-}
-
-.subtitle--date {
-  margin-top: 1.25em;
-  font-size: clamp(0.75rem, 1.5vw, 0.95rem);
-  font-weight: 200;
-  letter-spacing: 0.04em;
-}
-
-.sr-only {
+.date {
   position: absolute;
-  width: 1px;
-  height: 1px;
-  padding: 0;
-  margin: -1px;
-  overflow: hidden;
-  clip: rect(0, 0, 0, 0);
-  white-space: nowrap;
-  border: 0;
+  bottom: 56px;
+  left: 0;
+  right: 0;
+  margin: 0;
+  text-align: center;
+  color: var(--color-accent);
+  font-size: 16px;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+  text-shadow: 0 0 14px rgba(0, 0, 0, 0.85);
+}
+
+@media (max-width: 480px) {
+  .hero {
+    font-size: 17px;
+  }
+
+  .brand {
+    top: 22px;
+    left: 20px;
+  }
+
+  .date {
+    bottom: calc(40px + env(safe-area-inset-bottom));
+  }
 }
