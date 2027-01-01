@@ -40,7 +40,7 @@ Colours are in `src/styles/global.css`: `--color-lime` (particles, the date; the
 - `src/lib/countdown.ts`: particles so far = elapsed share × total particles, with exact integer math.
 - `src/lib/particles.ts`: each particle's resting spot, size, opacity and drift, from a seeded random generator, so every visitor sees the same field.
 - `src/render/ParticleRenderer.ts`: canvas drawing and a small physics loop. Each particle drifts around its resting spot on a spring; new ones fall under gravity and land with a small bounce; the cursor (or a finger) pushes particles away within its radius. The loop pauses while the tab is hidden; with reduced motion turned on, particles stay still and new ones just appear.
-- `src/components/Hero.tsx`: logo, message with its faint echo, and the date, with a GSAP intro.
+- `src/components/Hero.tsx`: logo, message and date, with a GSAP intro.
 
 ## Deploy
 

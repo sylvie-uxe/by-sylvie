@@ -1,7 +1,6 @@
 :root {
   --color-dark: #111111;
   --color-ink: #f2f0ec;
-  --color-echo: rgba(242, 240, 236, 0.28);
   /* Lime: the site's colour, used by the particles, the logo's bar and the date. */
   --color-lime: #b6f23a;
   --color-accent: var(--color-lime);
@@ -85,7 +84,7 @@ body {
   height: auto;
 }
 
-/* The message block sits in the middle; its left edge is shared by the echo and the text. */
+/* The message sits in the middle of the screen, left-aligned within its block. */
 .message {
   position: absolute;
   top: 50%;
@@ -96,18 +95,10 @@ body {
   text-shadow: 0 0 14px rgba(0, 0, 0, 0.85);
 }
 
-.echo,
 .message__text {
   display: flex;
   flex-direction: column;
   margin: 0;
-}
-
-.echo {
-  color: var(--color-echo);
-}
-
-.message__text {
   color: var(--color-ink);
 }
 

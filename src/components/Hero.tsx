@@ -14,10 +14,9 @@ const FONT_WAIT_MS = 1500;
 const LINES = ['Come back when', 'the darkness', 'is gone…'];
 
 /**
- * Logo top left, the message in the middle with a faint echo above it (its lines in
- * reverse, like a reflection), and the launch date at the bottom.
+ * Logo top left, the message in the middle, and the launch date at the bottom.
  *
- * Intro: the message lines rise in turn, then the echo and the date fade in.
+ * Intro: the message lines rise in turn, then the date fades in.
  * Skipped when the visitor prefers reduced motion.
  */
 export function Hero() {
@@ -30,7 +29,7 @@ export function Hero() {
       mm.add('(prefers-reduced-motion: no-preference)', (ctx) => {
         let active = true;
         // Hidden before the first paint, so the text never flashes in the fallback font.
-        gsap.set('.message__line, .echo__line, .date, .brand', { autoAlpha: 0 });
+        gsap.set('.message__line, .date, .brand', { autoAlpha: 0 });
 
         let timer = 0;
         const timeout = new Promise((resolve) => {
@@ -51,13 +50,7 @@ export function Hero() {
                   { y: 0, autoAlpha: 1, duration: 0.8, ease: 'power3.out', stagger: 0.18 },
                   0.2,
                 )
-                .fromTo(
-                  '.echo__line',
-                  { y: -8, autoAlpha: 0 },
-                  { y: 0, autoAlpha: 1, duration: 1.2, ease: 'power2.out', stagger: 0.12 },
-                  '-=0.3',
-                )
-                .to('.date', { autoAlpha: 1, duration: 1, ease: 'power2.out' }, '-=0.8');
+                .to('.date', { autoAlpha: 1, duration: 1, ease: 'power2.out' }, '-=0.2');
             });
           });
 
@@ -79,13 +72,6 @@ export function Hero() {
       </header>
 
       <div className="message">
-        <div className="echo" aria-hidden="true">
-          {[...LINES].reverse().map((line) => (
-            <span key={line} className="echo__line">
-              {line}
-            </span>
-          ))}
-        </div>
         <p className="message__text">
           {LINES.map((line) => (
             <span key={line} className="message__line">
