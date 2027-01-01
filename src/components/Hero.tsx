@@ -6,16 +6,16 @@ import { fontReady } from '../lib/font';
 
 gsap.registerPlugin(useGSAP);
 
-const LINES = ['Time is ticking.', 'Lime is trickling.', 'Come back when the darkness is gone.'];
+const LINES = ['Time is ticking', 'Lime is trickling', 'Come back when the darkness is gone'];
 
 /**
- * Logo top left, the message in the middle, and the launch date at the bottom.
+ * Logo top left, the message in the middle.
  *
  * The message is transparent here: ParticleField draws it as dots, using this text for the
  * layout, and screen readers and search engines read it.
  *
- * Intro: the logo fades in, the message gathers out of dots, then the date fades in. Skipped
- * when the visitor prefers reduced motion.
+ * Intro: the logo fades in while the message gathers out of dots. Skipped when the visitor
+ * prefers reduced motion.
  */
 export function Hero({ message }: { message: Ref<HTMLParagraphElement> }) {
   const root = useRef<HTMLDivElement>(null);
@@ -26,17 +26,14 @@ export function Hero({ message }: { message: Ref<HTMLParagraphElement> }) {
 
       mm.add('(prefers-reduced-motion: no-preference)', (ctx) => {
         let active = true;
-        // Hidden before the first paint, so the text never flashes in the fallback font.
-        gsap.set('.date, .brand', { autoAlpha: 0 });
+        // Hidden before the first paint, so it doesn't flash before fading in.
+        gsap.set('.brand', { autoAlpha: 0 });
 
         // Wait for the typeface, like the message does, so the whole intro stays in step.
         fontReady().then(() => {
           if (!active) return;
           ctx.add(() => {
-            gsap
-              .timeline()
-              .to('.brand', { autoAlpha: 1, duration: 0.8, ease: 'power2.out' })
-              .to('.date', { autoAlpha: 1, duration: 1, ease: 'power2.out' }, 1.15);
+            gsap.to('.brand', { autoAlpha: 1, duration: 0.8, ease: 'power2.out' });
           });
         });
 
@@ -65,10 +62,6 @@ export function Hero({ message }: { message: Ref<HTMLParagraphElement> }) {
           ))}
         </p>
       </div>
-
-      <p className="date">
-        <time dateTime="2027-05">may 2027</time>
-      </p>
     </div>
   );
 }
