@@ -101,6 +101,15 @@ body {
   text-shadow: 0 0 14px rgba(0, 0, 0, 0.85);
 }
 
+/* A soft pool of darkness behind the message, so it stays readable once the scene is lit. */
+.message::before {
+  content: '';
+  position: absolute;
+  inset: -110px -150px;
+  z-index: -1;
+  background: radial-gradient(closest-side, rgba(17, 17, 17, 0.94) 35%, rgba(17, 17, 17, 0));
+}
+
 .echo,
 .message__text {
   display: flex;
@@ -128,6 +137,18 @@ body {
   letter-spacing: 0.02em;
   text-transform: uppercase;
   text-shadow: 0 0 14px rgba(0, 0, 0, 0.85);
+}
+
+.date time {
+  position: relative;
+}
+
+.date time::before {
+  content: '';
+  position: absolute;
+  inset: -40px -70px;
+  z-index: -1;
+  background: radial-gradient(closest-side, rgba(17, 17, 17, 0.9) 30%, rgba(17, 17, 17, 0));
 }
 
 @media (max-width: 480px) {

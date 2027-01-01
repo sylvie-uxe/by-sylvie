@@ -1,6 +1,9 @@
 import { mulberry32 } from './prng';
 
-/** A decoded light map: RGBA bytes, red = flying sparks, green = light on the welder and table. */
+/**
+ * A decoded light map: RGBA bytes. Red = flying sparks, green = glow (smoke, lit surfaces),
+ * blue = the direction streaks run at that point (0–255 for 0–180°).
+ */
 export interface LightMap {
   width: number;
   height: number;
@@ -19,6 +22,8 @@ export interface SparkSet {
   kind: Uint8Array;
   /** Brightness bucket, 0 (dim) to 3 (bright). */
   level: Uint8Array;
+  /** Direction of the streak, in radians (0 = horizontal). */
+  angle: Float32Array;
 }
 
 export const LEVELS = 4;
@@ -26,15 +31,15 @@ export const LEVELS = 4;
 export interface SampleOptions {
   count: number;
   seed: number;
-  /** Where the light comes from, in map px. */
+  /** Where the light spreads out from, in map px. */
   arc: { x: number; y: number };
-  /** 0 = light up strictly nearest the arc first, 1 = random order. */
+  /** 0 = light up strictly nearest the source first, 1 = random order. */
   orderNoise: number;
 }
 
 /**
  * Scatter `count` sparks over the light map, denser where it is brighter, then order
- * them so the light spreads out from the arc. Deterministic for a given map and seed.
+ * them so the light spreads out from the source. Deterministic for a given map and seed.
  */
 export function sampleSparks(map: LightMap, opts: SampleOptions): SparkSet {
   const { width, height, data } = map;
@@ -53,6 +58,7 @@ export function sampleSparks(map: LightMap, opts: SampleOptions): SparkSet {
   const ys = new Float32Array(n);
   const kinds = new Uint8Array(n);
   const levels = new Uint8Array(n);
+  const angles = new Float32Array(n);
   const keys = new Float64Array(n);
   const maxDist = Math.hypot(
     Math.max(opts.arc.x, width - opts.arc.x),
@@ -76,6 +82,7 @@ export function sampleSparks(map: LightMap, opts: SampleOptions): SparkSet {
     ys[k] = y;
     kinds[k] = rand() * (red + green) < red ? SPARK : GLOW;
     levels[k] = Math.min(LEVELS - 1, Math.floor(rand() * LEVELS));
+    angles[k] = ((data[lo * 4 + 2] + 0.5) / 256) * Math.PI;
     const dist = Math.hypot(x - opts.arc.x, y - opts.arc.y) / maxDist;
     keys[k] = dist * (1 - opts.orderNoise) + rand() * opts.orderNoise;
   }
@@ -90,6 +97,7 @@ export function sampleSparks(map: LightMap, opts: SampleOptions): SparkSet {
     y: new Float32Array(n),
     kind: new Uint8Array(n),
     level: new Uint8Array(n),
+    angle: new Float32Array(n),
   };
   for (let k = 0; k < n; k++) {
     const j = order[k];
@@ -97,6 +105,7 @@ export function sampleSparks(map: LightMap, opts: SampleOptions): SparkSet {
     set.y[k] = ys[j];
     set.kind[k] = kinds[j];
     set.level[k] = levels[j];
+    set.angle[k] = angles[j];
   }
   return set;
 }

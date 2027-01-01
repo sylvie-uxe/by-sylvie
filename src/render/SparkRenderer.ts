@@ -16,20 +16,20 @@ export interface SparkRendererOptions {
   reducedMotion: boolean;
 }
 
-/** Flying sparks: hot white to amber, brightest bucket last. */
+/** Flying sparks: white, brightest bucket last. The scene has no colour, only light. */
 const SPARK_COLORS = [
-  'rgba(255, 190, 120, 0.22)',
-  'rgba(255, 212, 150, 0.36)',
-  'rgba(255, 232, 190, 0.52)',
-  'rgba(255, 246, 225, 0.78)',
+  'rgba(255, 255, 255, 0.1)',
+  'rgba(255, 255, 255, 0.18)',
+  'rgba(255, 255, 255, 0.3)',
+  'rgba(255, 255, 255, 0.55)',
 ];
 
-/** Light on the welder and the table: fire red, so it glows orange where it piles up. */
+/** Glow (smoke, lit surfaces): dimmer white dots. */
 const GLOW_COLORS = [
-  'rgba(232, 54, 43, 0.28)',
-  'rgba(240, 70, 50, 0.42)',
-  'rgba(250, 90, 60, 0.6)',
-  'rgba(255, 120, 80, 0.8)',
+  'rgba(255, 255, 255, 0.07)',
+  'rgba(255, 255, 255, 0.12)',
+  'rgba(255, 255, 255, 0.18)',
+  'rgba(255, 255, 255, 0.28)',
 ];
 
 const BACKGROUND = '#111111';
@@ -192,16 +192,16 @@ export class SparkRenderer {
   /** Paint sparks [from, to) onto the layer, batched by kind and brightness. */
   private paint(from: number, to: number): void {
     if (to <= from) return;
-    const { sparks, arc } = this.opts;
+    const { sparks } = this.opts;
     const { scale, ox, oy } = this.view;
     const d = this.dpr;
     const ctx = this.layerCtx;
     ctx.globalCompositeOperation = 'lighter';
 
-    // Streak length grows with distance from the arc (faster sparks travel farther).
-    const streakUnit = Math.max(1, scale * 0.45) * d;
+    // Streaks run along the direction of the sparks in the reference photo.
+    const streakUnit = Math.max(1, scale * 0.5) * d;
     const dot = Math.max(1, d * 0.9);
-    ctx.lineWidth = Math.max(1, d * 0.75);
+    ctx.lineWidth = Math.max(1, d * 0.7);
     ctx.lineCap = 'round';
 
     for (let level = 0; level < LEVELS; level++) {
@@ -209,16 +209,11 @@ export class SparkRenderer {
       ctx.beginPath();
       for (let i = from; i < to; i++) {
         if (sparks.kind[i] !== SPARK || sparks.level[i] !== level) continue;
-        const mx = sparks.x[i];
-        const my = sparks.y[i];
-        const dx = mx - arc.x;
-        const dy = my - arc.y;
-        const dist = Math.hypot(dx, dy) || 1;
-        const len = streakUnit * (0.8 + 3.6 * Math.min(1, dist / 260)) * (0.6 + (i % 7) / 10);
-        const hx = (dx / dist) * len * 0.5;
-        const hy = (dy / dist) * len * 0.5;
-        const sx = (ox + mx * scale) * d;
-        const sy = (oy + my * scale) * d;
+        const len = streakUnit * (1.6 + (i % 5) * 0.7);
+        const hx = Math.cos(sparks.angle[i]) * len * 0.5;
+        const hy = Math.sin(sparks.angle[i]) * len * 0.5;
+        const sx = (ox + sparks.x[i] * scale) * d;
+        const sy = (oy + sparks.y[i] * scale) * d;
         ctx.moveTo(sx - hx, sy - hy);
         ctx.lineTo(sx + hx, sy + hy);
       }
@@ -249,9 +244,9 @@ export class SparkRenderer {
       const flicker = this.reducedMotion ? 0.5 : 0.35 + 0.65 * Math.random();
       const ax = (ox + this.opts.arc.x * scale) * d;
       const ay = (oy + this.opts.arc.y * scale) * d;
-      const r = 26 * scale * d * (0.85 + 0.3 * flicker);
-      this.glow(ax, ay, r, `rgba(255, 236, 210, ${0.1 + 0.16 * flicker})`);
-      this.glow(ax, ay, r * 0.18, `rgba(255, 250, 240, ${0.35 + 0.4 * flicker})`);
+      const r = 30 * scale * d * (0.85 + 0.3 * flicker);
+      this.glow(ax, ay, r, `rgba(255, 255, 255, ${0.08 + 0.14 * flicker})`);
+      this.glow(ax, ay, r * 0.18, `rgba(255, 255, 255, ${0.3 + 0.35 * flicker})`);
     }
 
     for (const flare of this.flares) {
@@ -259,15 +254,15 @@ export class SparkRenderer {
       const fade = (1 - e) ** 2;
       const x = (ox + this.opts.sparks.x[flare.index] * scale) * d;
       const y = (oy + this.opts.sparks.y[flare.index] * scale) * d;
-      this.glow(x, y, (6 + 10 * (1 - e)) * d, `rgba(255, 228, 190, ${0.9 * fade})`);
-      this.glow(x, y, 2.2 * d, `rgba(255, 255, 250, ${fade})`);
+      this.glow(x, y, (6 + 10 * (1 - e)) * d, `rgba(255, 255, 255, ${0.85 * fade})`);
+      this.glow(x, y, 2.2 * d, `rgba(255, 255, 255, ${fade})`);
     }
   }
 
   private glow(x: number, y: number, r: number, color: string): void {
     const g = this.ctx.createRadialGradient(x, y, 0, x, y, r);
     g.addColorStop(0, color);
-    g.addColorStop(1, 'rgba(255, 200, 150, 0)');
+    g.addColorStop(1, 'rgba(255, 255, 255, 0)');
     this.ctx.fillStyle = g;
     this.ctx.fillRect(x - r, y - r, r * 2, r * 2);
   }

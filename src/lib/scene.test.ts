@@ -12,6 +12,7 @@ function testMap(): LightMap {
       const i = (y * width + x) * 4;
       if (x < 10) data[i] = 200;
       else data[i + 1] = 100;
+      data[i + 2] = 128; // streaks run vertically
       data[i + 3] = 255;
     }
   }
@@ -47,7 +48,12 @@ describe('sampleSparks', () => {
     expect(left / set.count).toBeLessThan(0.73);
   });
 
-  it('lights sparks near the arc before far ones', () => {
+  it('reads the streak direction from the blue channel', () => {
+    const set = sampleSparks(testMap(), opts);
+    expect(set.angle[0]).toBeCloseTo(Math.PI / 2, 1);
+  });
+
+  it('lights sparks near the source before far ones', () => {
     const set = sampleSparks(testMap(), opts);
     const dist = (i: number) => Math.hypot(set.x[i] - 10, set.y[i] - 5);
     const mean = (from: number, to: number) => {
