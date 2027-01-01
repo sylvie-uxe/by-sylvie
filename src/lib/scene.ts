@@ -1,113 +1,100 @@
 import { mulberry32 } from './prng';
 
-/**
- * A decoded light map: RGBA bytes. Red = flying sparks, green = glow (smoke, lit surfaces),
- * blue = the direction streaks run at that point (0–255 for 0–180°).
- */
+/** A decoded light map: RGBA bytes, one grey pixel per art pixel (only red is read). */
 export interface LightMap {
   width: number;
   height: number;
   data: Uint8ClampedArray;
 }
 
-export const SPARK = 0;
-export const GLOW = 1;
-
-/** Every spark of the countdown, in the order they light up. Positions are in map px. */
-export interface SparkSet {
-  count: number;
-  x: Float32Array;
-  y: Float32Array;
-  /** SPARK (a flying spark, drawn as a streak) or GLOW (light on a surface, drawn as a dot). */
-  kind: Uint8Array;
-  /** Brightness bucket, 0 (dim) to 3 (bright). */
-  level: Uint8Array;
-  /** Direction of the streak, in radians (0 = horizontal). */
-  angle: Float32Array;
-}
-
-export const LEVELS = 4;
-
-export interface SampleOptions {
-  count: number;
-  seed: number;
-  /** Where the light spreads out from, in map px. */
-  arc: { x: number; y: number };
-  /** 0 = light up strictly nearest the source first, 1 = random order. */
-  orderNoise: number;
-}
-
 /**
- * Scatter `count` sparks over the light map, denser where it is brighter, then order
- * them so the light spreads out from the source. Deterministic for a given map and seed.
+ * Every step of the countdown, in order. Each step brightens one art pixel; a pixel
+ * takes 1 to `steps` steps to reach its full brightness, like metal heating up.
  */
-export function sampleSparks(map: LightMap, opts: SampleOptions): SparkSet {
+export interface LightSteps {
+  count: number;
+  width: number;
+  height: number;
+  /** Which pixel each step brightens: y × width + x. */
+  pixel: Uint32Array;
+  /** How much brightness each step adds, 0–1 (white at that opacity, added on top). */
+  amount: Float32Array;
+}
+
+export interface StepOptions {
+  seed: number;
+  /** Where the light spreads out from, in art pixels. */
+  source: { x: number; y: number };
+  /** 0 = strictly nearest the source first, 1 = random order. */
+  orderNoise: number;
+  /** Most steps one pixel takes to reach full brightness (the brightest pixels take this many). */
+  steps: number;
+  /** Fade the art's edges into the surrounding darkness. */
+  vignette: boolean;
+  /** Brightness curve: below 1 lifts the mid-tones, so orange sparks read as white, not grey. */
+  gamma: number;
+}
+
+/** Below this brightness (after the vignette) a pixel stays dark. */
+const MIN_BRIGHTNESS = 0.03;
+
+/** 1 in the middle of the art, easing to 0 toward its edges and corners. */
+export function vignette(x: number, y: number, width: number, height: number): number {
+  const dx = (x + 0.5) / width - 0.5;
+  const dy = (y + 0.5) / height - 0.5;
+  const r = Math.hypot(dx / 0.5, dy / 0.5);
+  const t = Math.min(1, Math.max(0, (1.08 - r) / (1.08 - 0.7)));
+  return t * t * (3 - 2 * t);
+}
+
+/** Turn the light map into the ordered list of steps. Deterministic for a given map and seed. */
+export function buildSteps(map: LightMap, opts: StepOptions): LightSteps {
   const { width, height, data } = map;
-  const pixels = width * height;
-
-  const cumulative = new Float64Array(pixels);
-  let total = 0;
-  for (let i = 0; i < pixels; i++) {
-    total += data[i * 4] + data[i * 4 + 1];
-    cumulative[i] = total;
-  }
-
-  const n = opts.count;
   const rand = mulberry32(opts.seed);
-  const xs = new Float32Array(n);
-  const ys = new Float32Array(n);
-  const kinds = new Uint8Array(n);
-  const levels = new Uint8Array(n);
-  const angles = new Float32Array(n);
-  const keys = new Float64Array(n);
   const maxDist = Math.hypot(
-    Math.max(opts.arc.x, width - opts.arc.x),
-    Math.max(opts.arc.y, height - opts.arc.y),
+    Math.max(opts.source.x, width - opts.source.x),
+    Math.max(opts.source.y, height - opts.source.y),
   );
+  // Later steps of the same pixel come later, so pixels warm up gradually as the light spreads.
+  const stepGap = 0.5 / opts.steps;
 
-  for (let k = 0; k < n; k++) {
-    const u = rand() * total;
-    let lo = 0;
-    let hi = pixels - 1;
-    while (lo < hi) {
-      const mid = (lo + hi) >>> 1;
-      if (cumulative[mid] <= u) lo = mid + 1;
-      else hi = mid;
+  const pixels: number[] = [];
+  const amounts: number[] = [];
+  const keys: number[] = [];
+  for (let y = 0; y < height; y++) {
+    for (let x = 0; x < width; x++) {
+      const i = y * width + x;
+      const fade = opts.vignette ? vignette(x, y, width, height) : 1;
+      const brightness = (data[i * 4] / 255) ** opts.gamma * fade;
+      if (brightness < MIN_BRIGHTNESS) continue;
+      const n = Math.max(1, Math.ceil(brightness * opts.steps));
+      const dist = Math.hypot(x + 0.5 - opts.source.x, y + 0.5 - opts.source.y) / maxDist;
+      const base = dist * (1 - opts.orderNoise) + rand() * opts.orderNoise;
+      for (let s = 0; s < n; s++) {
+        pixels.push(i);
+        amounts.push(brightness / n);
+        keys.push(base + s * stepGap + rand() * stepGap * 0.5);
+      }
     }
-    const red = data[lo * 4];
-    const green = data[lo * 4 + 1];
-    const x = (lo % width) + rand();
-    const y = Math.floor(lo / width) + rand();
-    xs[k] = x;
-    ys[k] = y;
-    kinds[k] = rand() * (red + green) < red ? SPARK : GLOW;
-    levels[k] = Math.min(LEVELS - 1, Math.floor(rand() * LEVELS));
-    angles[k] = ((data[lo * 4 + 2] + 0.5) / 256) * Math.PI;
-    const dist = Math.hypot(x - opts.arc.x, y - opts.arc.y) / maxDist;
-    keys[k] = dist * (1 - opts.orderNoise) + rand() * opts.orderNoise;
   }
 
-  const order = new Uint32Array(n);
-  for (let k = 0; k < n; k++) order[k] = k;
+  const count = pixels.length;
+  const order = new Uint32Array(count);
+  for (let k = 0; k < count; k++) order[k] = k;
   order.sort((a, b) => keys[a] - keys[b] || a - b);
 
-  const set: SparkSet = {
-    count: n,
-    x: new Float32Array(n),
-    y: new Float32Array(n),
-    kind: new Uint8Array(n),
-    level: new Uint8Array(n),
-    angle: new Float32Array(n),
+  const steps: LightSteps = {
+    count,
+    width,
+    height,
+    pixel: new Uint32Array(count),
+    amount: new Float32Array(count),
   };
-  for (let k = 0; k < n; k++) {
-    const j = order[k];
-    set.x[k] = xs[j];
-    set.y[k] = ys[j];
-    set.kind[k] = kinds[j];
-    set.level[k] = levels[j];
-    set.angle[k] = angles[j];
+  for (let k = 0; k < count; k++) {
+    steps.pixel[k] = pixels[order[k]];
+    steps.amount[k] = amounts[order[k]];
   }
-  return set;
+  return steps;
 }
 
 /** Fetch and decode the light map, with the exact bytes of the PNG (no color conversion). */

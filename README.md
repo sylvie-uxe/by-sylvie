@@ -1,6 +1,6 @@
 # By Sylvie
 
-Homepage for [by-sylvie.com](https://by-sylvie.com): a countdown to the portfolio launch at the end of May 2027. A spark shower in the dark, in black and white: one spark lights up every so often, spreading out from the shower, until the whole scene and the figure on the walkway are lit on launch day.
+Homepage for [by-sylvie.com](https://by-sylvie.com): a countdown to the portfolio launch at the end of May 2027. A pixel-art spark shower in a small frame surrounded by darkness, in white only: every few minutes one pixel brightens a step, spreading out from the ladle, until the whole picture, figure at the railing included, is lit on launch day.
 
 ## Develop
 
@@ -22,30 +22,30 @@ How much is lit depends only on the clock. Two URL parameters let you look ahead
 - `?now=2027-03-15T12:00-04:00` starts the clock at that instant (it keeps running from there).
 - `?speed=5000` runs time 5000× faster.
 
-Examples: `/?now=2027-06-01T00:00-04:00` is launch day, fully lit; `/?speed=300` lights a spark every few seconds, so you can watch the flare.
+Examples: `/?now=2027-06-01T00:00-04:00` is launch day, fully lit; `/?speed=300` brightens a pixel every second or so, so you can watch the flare.
 
 ## Settings
 
-- `src/config.ts`: start and deadline, number of sparks, lighting order, crop focus, flare length, arc flicker.
-- `src/render/SparkRenderer.ts`: spark brightness (the scene is white on dark, no colour).
+- `src/config.ts`: start and deadline, steps per pixel, lighting order, frame size, vignette, brightness curve, flare length, source flicker.
 - `src/styles/global.css`: text colors (`--color-accent` is the fire red), type and layout.
 
-## The scene
+## The art
 
-`public/scene.png` is a light map, not a picture: red = flying sparks, green = glow (smoke, lit surfaces), blue = the direction the streaks run. It is made by `scripts/make-scene.mjs` from the reference photo `scripts/reference.png`, with the colour removed:
+`public/scene.png` is the pixel art as 500×281 grey pixels, one per art pixel (colour removed). It is made by `scripts/make-scene.mjs` from the artwork SVG, which is about 20 MB and stays out of the repo:
 
 ```sh
-node scripts/make-scene.mjs            # rewrites public/scene.png
-node scripts/make-scene.mjs --preview  # also writes scene-preview.png, the fully lit scene
+node scripts/make-scene.mjs path/to/art.svg            # rewrites public/scene.png
+node scripts/make-scene.mjs path/to/art.svg --preview  # also writes scene-preview.png
 ```
 
-To use another photo, replace `scripts/reference.png` (16:9 works best; it must be yours or licensed for web use), rerun, update `ARC` in `src/config.ts` to where its light comes from, and commit the new `scene.png`.
+The script expects an SVG of 2×2 squares on a 1000×562 canvas. For other artwork, adjust `W`, `H` and `CELL` in the script, and `SOURCE` in `src/config.ts` (where the light spreads from).
 
 ## How it works
 
-- `src/lib/countdown.ts`: lit sparks = elapsed share × total sparks, with exact integer math.
-- `src/lib/scene.ts`: scatters the sparks over the light map with a seeded random generator and orders them by distance from the source (with some noise), so the light spreads out from the shower and every visitor sees the same picture.
-- `src/render/SparkRenderer.ts`: paints lit sparks once onto an offscreen layer, flares each new one as it lights, and flickers the source. Runs outside React.
+- `src/lib/countdown.ts`: steps taken = elapsed share × total steps, with exact integer math.
+- `src/lib/scene.ts`: splits each pixel into 1–4 brightening steps (brighter pixels take more) and orders all steps by distance from the ladle, with seeded noise, so the light spreads out from the shower and every visitor sees the same picture. The edges fade into the surrounding dark.
+- `src/lib/view.ts`: places the art in the middle of the screen with whole device pixels per art pixel, so it stays crisp; on phones it is larger and sits above the message.
+- `src/render/SparkRenderer.ts`: adds lit steps once onto an offscreen layer, flares each new one, and flickers the source. Runs outside React.
 - `src/components/Hero.tsx`: logo, message with its faint echo, and the date, with a GSAP intro.
 
 ## Deploy

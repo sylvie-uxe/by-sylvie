@@ -1,25 +1,26 @@
 import { useEffect, useRef } from 'react';
 import {
-  ARC,
-  ARC_GLOW,
   DEADLINE,
   FLARE_MS,
-  FOCUS,
+  FRAME,
+  GAMMA,
   ORDER_NOISE,
-  SCENE,
   SCENE_URL,
-  SPARK_COUNT,
-  SPARK_SEED,
+  SEED,
+  SOURCE,
+  SOURCE_GLOW,
   START,
+  STEPS,
+  VIGNETTE,
 } from '../config';
 import { prefersReducedMotion, usePrefersReducedMotion } from '../hooks/usePrefersReducedMotion';
 import { createClock } from '../lib/clock';
-import { loadLightMap, sampleSparks } from '../lib/scene';
+import { buildSteps, loadLightMap } from '../lib/scene';
 import { SparkRenderer } from '../render/SparkRenderer';
 
 const RESIZE_DEBOUNCE_MS = 100;
 
-/** The welding scene, lit one spark at a time. Decorative: hidden from assistive tech. */
+/** The pixel art, lit one step at a time. Decorative: hidden from assistive tech. */
 export function SparkField() {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const rendererRef = useRef<SparkRenderer | null>(null);
@@ -35,22 +36,23 @@ export function SparkField() {
     loadLightMap(SCENE_URL)
       .then((map) => {
         if (cancelled) return;
-        const sparks = sampleSparks(map, {
-          count: SPARK_COUNT,
-          seed: SPARK_SEED,
-          arc: ARC,
+        const steps = buildSteps(map, {
+          seed: SEED,
+          source: SOURCE,
           orderNoise: ORDER_NOISE,
+          steps: STEPS,
+          vignette: VIGNETTE,
+          gamma: GAMMA,
         });
         const renderer = new SparkRenderer({
           canvas,
-          sparks,
+          steps,
           countdown: { start: START, end: DEADLINE },
           clock: createClock(window.location.search),
-          scene: SCENE,
-          arc: ARC,
-          focus: FOCUS,
+          source: SOURCE,
+          frame: FRAME,
           flareMs: FLARE_MS,
-          arcGlow: ARC_GLOW,
+          sourceGlow: SOURCE_GLOW,
           reducedMotion: prefersReducedMotion(),
         });
         rendererRef.current = renderer;
@@ -65,8 +67,8 @@ export function SparkField() {
         observer.observe(canvas);
       })
       .catch((error: unknown) => {
-        // The page still works without the scene: dark background and the text.
-        console.warn('Spark scene unavailable:', error);
+        // The page still works without the art: dark background and the text.
+        console.warn('Spark art unavailable:', error);
       });
 
     return () => {

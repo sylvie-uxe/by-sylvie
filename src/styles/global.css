@@ -107,7 +107,7 @@ body {
   position: absolute;
   inset: -110px -150px;
   z-index: -1;
-  background: radial-gradient(closest-side, rgba(17, 17, 17, 0.94) 35%, rgba(17, 17, 17, 0));
+  background: radial-gradient(closest-side, rgba(17, 17, 17, 0.88) 30%, rgba(17, 17, 17, 0));
 }
 
 .echo,

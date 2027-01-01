@@ -1,26 +1,48 @@
-/** How the scene maps onto the viewport: screen = offset + map × scale (CSS px). */
-export interface View {
-  scale: number;
-  ox: number;
-  oy: number;
+/**
+ * Where the art sits on screen, in device pixels: a centred frame, each art pixel a
+ * whole number of device pixels wide so the pixels stay perfectly crisp.
+ */
+export interface Frame {
+  /** Size of one art pixel, in device px. */
+  cell: number;
+  /** Top-left corner of the art, in device px. */
+  x: number;
+  y: number;
 }
 
-/**
- * Cover the viewport with the scene (like CSS object-fit: cover), keeping the focus
- * point as close to the center as the crop allows.
- */
-export function coverView(
+export interface FrameOptions {
+  /** Share of the viewport width the art may take on wide screens, and on narrow ones. */
+  share: number;
+  narrowShare: number;
+  /** Viewports narrower than this (CSS px) count as narrow. */
+  narrowBelow: number;
+  /** Share of the viewport height the art may take. */
+  heightShare: number;
+  /** On narrow screens, where the art's centre sits, as a share of the viewport height (above the message). */
+  narrowCenterY: number;
+}
+
+export function frameFor(
   viewport: { width: number; height: number },
-  scene: { width: number; height: number },
-  focus: { x: number; y: number },
-): View {
-  const scale = Math.max(viewport.width / scene.width, viewport.height / scene.height);
-  const w = scene.width * scale;
-  const h = scene.height * scale;
-  const clamp = (v: number, min: number) => Math.min(0, Math.max(min, v));
+  dpr: number,
+  art: { width: number; height: number },
+  opts: FrameOptions,
+): Frame {
+  const narrow = viewport.width < opts.narrowBelow;
+  const share = narrow ? opts.narrowShare : opts.share;
+  const maxW = viewport.width * share * dpr;
+  const maxH = viewport.height * opts.heightShare * dpr;
+  const fit = Math.min(maxW / art.width, maxH / art.height);
+  // Whole device pixels per art pixel. Wide screens round up when the target is within 30%
+  // (so 1× screens get 2 px cells, a bit larger than the share, rather than 1 px cells, far
+  // smaller). Phones always round up: the art may run past the sides, where it fades out anyway.
+  const cell = Math.max(1, narrow ? Math.ceil(fit) : Math.floor(fit + 0.3));
+  const pw = Math.round(viewport.width * dpr);
+  const ph = Math.round(viewport.height * dpr);
+  const centerY = narrow ? ph * opts.narrowCenterY : ph / 2;
   return {
-    scale,
-    ox: clamp(viewport.width / 2 - focus.x * w, viewport.width - w),
-    oy: clamp(viewport.height / 2 - focus.y * h, viewport.height - h),
+    cell,
+    x: Math.round((pw - cell * art.width) / 2),
+    y: Math.round(centerY - (cell * art.height) / 2),
   };
 }

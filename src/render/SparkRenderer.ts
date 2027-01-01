@@ -1,44 +1,30 @@
 import type { Clock } from '../lib/clock';
 import { cellDueAt, filledCount, type Countdown } from '../lib/countdown';
-import { GLOW, LEVELS, SPARK, type SparkSet } from '../lib/scene';
-import { coverView, type View } from '../lib/view';
+import type { LightSteps } from '../lib/scene';
+import { frameFor, type Frame, type FrameOptions } from '../lib/view';
 
 export interface SparkRendererOptions {
   canvas: HTMLCanvasElement;
-  sparks: SparkSet;
+  steps: LightSteps;
   countdown: Countdown;
   clock: Clock;
-  scene: { width: number; height: number };
-  arc: { x: number; y: number };
-  focus: { x: number; y: number };
+  source: { x: number; y: number };
+  frame: FrameOptions;
   flareMs: number;
-  arcGlow: boolean;
+  sourceGlow: boolean;
   reducedMotion: boolean;
 }
-
-/** Flying sparks: white, brightest bucket last. The scene has no colour, only light. */
-const SPARK_COLORS = [
-  'rgba(255, 255, 255, 0.32)',
-  'rgba(255, 255, 255, 0.5)',
-  'rgba(255, 255, 255, 0.72)',
-  'rgba(255, 255, 255, 0.95)',
-];
-
-/** Glow (smoke, lit surfaces): dimmer white dots. */
-const GLOW_COLORS = [
-  'rgba(255, 255, 255, 0.06)',
-  'rgba(255, 255, 255, 0.1)',
-  'rgba(255, 255, 255, 0.15)',
-  'rgba(255, 255, 255, 0.22)',
-];
 
 const BACKGROUND = '#111111';
 
 /** Longest single timer; recomputed after, since timers drift and background tabs are throttled. */
 const MAX_TIMER_MS = 30_000;
 
-/** Frame interval for the arc flicker when no flare is running (about 12 fps). */
+/** Frame interval for the source flicker when no flare is running (about 12 fps). */
 const GLOW_FRAME_MS = 80;
+
+/** Step brightness is rounded to this many levels, so steps can be drawn in a few batches. */
+const AMOUNT_LEVELS = 64;
 
 interface Flare {
   index: number;
@@ -46,16 +32,16 @@ interface Flare {
 }
 
 /**
- * Draws the lit sparks and lights a new one each time the countdown says so.
- * Lit sparks are painted once onto an offscreen layer; each frame only copies that
- * layer and adds the arc glow and any flaring spark. Runs outside React.
+ * Draws the pixel art as far as the countdown has lit it, and lights the next step when
+ * it is due. Lit steps are painted once, additively, onto an offscreen layer; each frame
+ * only copies that layer and adds the source glow and any flaring pixel. Runs outside React.
  */
 export class SparkRenderer {
   private readonly opts: SparkRendererOptions;
   private readonly ctx: CanvasRenderingContext2D;
   private readonly layer = document.createElement('canvas');
   private readonly layerCtx: CanvasRenderingContext2D;
-  private view: View = { scale: 1, ox: 0, oy: 0 };
+  private frame: Frame = { cell: 1, x: 0, y: 0 };
   private width = 0;
   private height = 0;
   private dpr = 1;
@@ -78,7 +64,7 @@ export class SparkRenderer {
     this.resize(opts.canvas.clientWidth, opts.canvas.clientHeight, true);
   }
 
-  /** Fit the scene to a new viewport size and repaint every lit spark. */
+  /** Fit the art to a new viewport size and repaint every lit step. */
   resize(width: number, height: number, first = false): void {
     const dpr = window.devicePixelRatio || 1;
     if (!first && width === this.width && height === this.height && dpr === this.dpr) return;
@@ -91,7 +77,7 @@ export class SparkRenderer {
     this.opts.canvas.height = ph;
     this.layer.width = pw;
     this.layer.height = ph;
-    this.view = coverView({ width, height }, this.opts.scene, this.opts.focus);
+    this.frame = frameFor({ width, height }, dpr, this.opts.steps, this.opts.frame);
     this.lit = 0;
     this.resync();
   }
@@ -107,14 +93,15 @@ export class SparkRenderer {
     document.removeEventListener('visibilitychange', this.resync);
   }
 
-  /** Jump to the state the clock says, drop any flare, and schedule the next spark. */
+  /** Jump to the state the clock says, drop any flare, and schedule the next step. */
   private resync = (): void => {
     this.stopTimers();
     this.flares = [];
     const target = this.countNow();
     if (target < this.lit) {
       // The clock went backwards (a preview URL, or the device clock was changed): start over.
-      this.clearLayer();
+      this.layerCtx.globalCompositeOperation = 'source-over';
+      this.layerCtx.clearRect(0, 0, this.layer.width, this.layer.height);
       this.lit = 0;
     }
     this.paint(this.lit, target);
@@ -134,13 +121,13 @@ export class SparkRenderer {
   }
 
   private countNow(): number {
-    return filledCount(this.opts.clock.now(), this.opts.sparks.count, this.opts.countdown);
+    return filledCount(this.opts.clock.now(), this.opts.steps.count, this.opts.countdown);
   }
 
   private schedule(): void {
     window.clearTimeout(this.timer);
-    if (this.lit >= this.opts.sparks.count) return;
-    const due = cellDueAt(this.lit + 1, this.opts.sparks.count, this.opts.countdown);
+    if (this.lit >= this.opts.steps.count) return;
+    const due = cellDueAt(this.lit + 1, this.opts.steps.count, this.opts.countdown);
     const delay = Math.min(MAX_TIMER_MS, Math.max(1, this.opts.clock.realDelayUntil(due)));
     this.timer = window.setTimeout(this.tick, delay);
   }
@@ -153,7 +140,7 @@ export class SparkRenderer {
       return;
     }
     const animate = !this.reducedMotion && !document.hidden;
-    // A few sparks due at once get a flare each; a big backlog (tab asleep, sped-up clock) just appears.
+    // A few steps due at once get a flare each; a big backlog (tab asleep, sped-up clock) just appears.
     if (animate && target - this.lit <= 3) {
       for (let i = this.lit; i < target; i++) this.flares.push({ index: i, t0: performance.now() });
     }
@@ -164,76 +151,67 @@ export class SparkRenderer {
     this.loop();
   };
 
-  /** Keep animating while a flare runs (every frame) or the arc flickers (about 12 fps). */
+  /** Keep animating while a flare runs (every frame) or the source flickers (about 12 fps). */
   private loop(): void {
     if (document.hidden || this.raf !== undefined || this.frameTimer !== undefined) return;
     if (this.flares.length > 0) {
-      this.raf = requestAnimationFrame(this.frame);
-    } else if (this.opts.arcGlow && !this.reducedMotion && this.lit < this.opts.sparks.count) {
+      this.raf = requestAnimationFrame(this.animate);
+    } else if (this.opts.sourceGlow && !this.reducedMotion && this.lit < this.opts.steps.count) {
       this.frameTimer = window.setTimeout(() => {
         this.frameTimer = undefined;
-        this.frame(performance.now());
+        this.animate(performance.now());
       }, GLOW_FRAME_MS);
     }
   }
 
-  private frame = (now: number): void => {
+  private animate = (now: number): void => {
     this.raf = undefined;
     this.flares = this.flares.filter((f) => now - f.t0 < this.opts.flareMs);
     this.compose(now);
     this.loop();
   };
 
-  private clearLayer(): void {
-    this.layerCtx.globalCompositeOperation = 'source-over';
-    this.layerCtx.clearRect(0, 0, this.layer.width, this.layer.height);
-  }
-
-  /** Paint sparks [from, to) onto the layer, batched by kind and brightness. */
+  /** Add steps [from, to) to the layer: white squares at each step's opacity, added on top. */
   private paint(from: number, to: number): void {
     if (to <= from) return;
-    const { sparks } = this.opts;
-    const { scale, ox, oy } = this.view;
-    const d = this.dpr;
+    const { steps } = this.opts;
+    const { cell, x: fx, y: fy } = this.frame;
     const ctx = this.layerCtx;
     ctx.globalCompositeOperation = 'lighter';
 
-    // Streaks run along the direction of the sparks in the reference photo.
-    // Short and hairline-thin (one device pixel), so each spark is a crisp point of light.
-    const streakUnit = Math.max(1, scale * 0.55) * d;
-    const dot = Math.max(1, Math.round(d * 0.6));
-    ctx.lineWidth = 1;
-    ctx.lineCap = 'butt';
-
-    for (let level = 0; level < LEVELS; level++) {
-      ctx.strokeStyle = SPARK_COLORS[level];
+    // Total each pixel's steps first: squares of the same pixel in one path would be filled
+    // once (their union), not added up.
+    const totals = new Map<number, number>();
+    for (let i = from; i < to; i++) {
+      const p = steps.pixel[i];
+      totals.set(p, (totals.get(p) ?? 0) + steps.amount[i]);
+    }
+    const batches = new Map<number, number[]>();
+    for (const [p, amount] of totals) {
+      const level = Math.max(1, Math.round(amount * AMOUNT_LEVELS));
+      let list = batches.get(level);
+      if (!list) batches.set(level, (list = []));
+      list.push(p);
+    }
+    for (const [level, pixels] of batches) {
+      ctx.fillStyle = `rgba(255, 255, 255, ${level / AMOUNT_LEVELS})`;
       ctx.beginPath();
-      for (let i = from; i < to; i++) {
-        if (sparks.kind[i] !== SPARK || sparks.level[i] !== level) continue;
-        const len = streakUnit * (1.2 + (i % 4) * 0.6);
-        const hx = Math.cos(sparks.angle[i]) * len * 0.5;
-        const hy = Math.sin(sparks.angle[i]) * len * 0.5;
-        const sx = (ox + sparks.x[i] * scale) * d;
-        const sy = (oy + sparks.y[i] * scale) * d;
-        ctx.moveTo(sx - hx, sy - hy);
-        ctx.lineTo(sx + hx, sy + hy);
-      }
-      ctx.stroke();
-
-      ctx.fillStyle = GLOW_COLORS[level];
-      ctx.beginPath();
-      for (let i = from; i < to; i++) {
-        if (sparks.kind[i] !== GLOW || sparks.level[i] !== level) continue;
-        ctx.rect((ox + sparks.x[i] * scale) * d, (oy + sparks.y[i] * scale) * d, dot, dot);
+      for (const p of pixels) {
+        ctx.rect(
+          fx + (p % steps.width) * cell,
+          fy + Math.floor(p / steps.width) * cell,
+          cell,
+          cell,
+        );
       }
       ctx.fill();
     }
   }
 
-  /** Screen frame: background, lit sparks, arc glow, flaring sparks. */
+  /** Screen frame: background, lit art, source glow, flaring pixels. */
   private compose(now: number): void {
     const ctx = this.ctx;
-    const { scale, ox, oy } = this.view;
+    const { cell, x: fx, y: fy } = this.frame;
     const d = this.dpr;
     ctx.globalCompositeOperation = 'source-over';
     ctx.fillStyle = BACKGROUND;
@@ -241,28 +219,30 @@ export class SparkRenderer {
     ctx.drawImage(this.layer, 0, 0);
     ctx.globalCompositeOperation = 'lighter';
 
-    if (this.opts.arcGlow) {
+    if (this.opts.sourceGlow) {
       const flicker = this.reducedMotion ? 0.5 : 0.35 + 0.65 * Math.random();
-      const ax = (ox + this.opts.arc.x * scale) * d;
-      const ay = (oy + this.opts.arc.y * scale) * d;
-      const r = 30 * scale * d * (0.85 + 0.3 * flicker);
-      this.glow(ax, ay, r, `rgba(255, 255, 255, ${0.08 + 0.14 * flicker})`);
-      this.glow(ax, ay, r * 0.18, `rgba(255, 255, 255, ${0.3 + 0.35 * flicker})`);
+      const sx = fx + this.opts.source.x * cell;
+      const sy = fy + this.opts.source.y * cell;
+      const r = 14 * cell * (0.85 + 0.3 * flicker);
+      this.glow(sx, sy, r, 0.06 + 0.1 * flicker);
     }
 
+    const { width } = this.opts.steps;
     for (const flare of this.flares) {
       const e = Math.min(1, (now - flare.t0) / this.opts.flareMs);
       const fade = (1 - e) ** 2;
-      const x = (ox + this.opts.sparks.x[flare.index] * scale) * d;
-      const y = (oy + this.opts.sparks.y[flare.index] * scale) * d;
-      this.glow(x, y, (6 + 10 * (1 - e)) * d, `rgba(255, 255, 255, ${0.85 * fade})`);
-      this.glow(x, y, 2.2 * d, `rgba(255, 255, 255, ${fade})`);
+      const p = this.opts.steps.pixel[flare.index];
+      const x = fx + ((p % width) + 0.5) * cell;
+      const y = fy + (Math.floor(p / width) + 0.5) * cell;
+      this.glow(x, y, (5 + 9 * (1 - e)) * d, 0.8 * fade);
+      ctx.fillStyle = `rgba(255, 255, 255, ${fade})`;
+      ctx.fillRect(x - cell / 2, y - cell / 2, cell, cell);
     }
   }
 
-  private glow(x: number, y: number, r: number, color: string): void {
+  private glow(x: number, y: number, r: number, alpha: number): void {
     const g = this.ctx.createRadialGradient(x, y, 0, x, y, r);
-    g.addColorStop(0, color);
+    g.addColorStop(0, `rgba(255, 255, 255, ${alpha})`);
     g.addColorStop(1, 'rgba(255, 255, 255, 0)');
     this.ctx.fillStyle = g;
     this.ctx.fillRect(x - r, y - r, r * 2, r * 2);
