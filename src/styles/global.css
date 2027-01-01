@@ -2,8 +2,9 @@
   --color-dark: #111111;
   --color-ink: #f2f0ec;
   --color-echo: rgba(242, 240, 236, 0.28);
-  /* Fire red: 2027 is the year of the Fire Goat. Same red as the logo's bar. */
-  --color-accent: #e8362b;
+  /* Lime: the site's colour, used by the particles, the logo's bar and the date. */
+  --color-lime: #b6f23a;
+  --color-accent: var(--color-lime);
 
   --font-sans: 'Raleway Variable', Raleway, 'Helvetica Neue', Helvetica, Arial, sans-serif;
 
@@ -55,12 +56,6 @@ body {
   display: block;
   width: 100%;
   height: 100%;
-  opacity: 0;
-  transition: opacity 1.2s ease;
-}
-
-.field.is-ready {
-  opacity: 1;
 }
 
 .hero {
@@ -101,15 +96,6 @@ body {
   text-shadow: 0 0 14px rgba(0, 0, 0, 0.85);
 }
 
-/* A soft pool of darkness behind the message, so it stays readable once the scene is lit. */
-.message::before {
-  content: '';
-  position: absolute;
-  inset: -110px -150px;
-  z-index: -1;
-  background: radial-gradient(closest-side, rgba(17, 17, 17, 0.88) 30%, rgba(17, 17, 17, 0));
-}
-
 .echo,
 .message__text {
   display: flex;
@@ -137,18 +123,6 @@ body {
   letter-spacing: 0.02em;
   text-transform: uppercase;
   text-shadow: 0 0 14px rgba(0, 0, 0, 0.85);
-}
-
-.date time {
-  position: relative;
-}
-
-.date time::before {
-  content: '';
-  position: absolute;
-  inset: -40px -70px;
-  z-index: -1;
-  background: radial-gradient(closest-side, rgba(17, 17, 17, 0.9) 30%, rgba(17, 17, 17, 0));
 }
 
 @media (max-width: 480px) {

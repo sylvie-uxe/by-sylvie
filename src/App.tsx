@@ -1,10 +1,10 @@
 import { Hero } from './components/Hero';
-import { SparkField } from './components/SparkField';
+import { ParticleField } from './components/ParticleField';
 
 export function App() {
   return (
     <main className="stage">
-      <SparkField />
+      <ParticleField />
       <Hero />
     </main>
   );

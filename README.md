@@ -1,6 +1,6 @@
 # By Sylvie
 
-Homepage for [by-sylvie.com](https://by-sylvie.com): a countdown to the portfolio launch at the end of May 2027. A pixel-art spark shower in a small frame surrounded by darkness, in white only: every few minutes one pixel brightens a step, spreading out from the ladle, until the whole picture, figure at the railing included, is lit on launch day.
+Homepage for [by-sylvie.com](https://by-sylvie.com): a countdown to the portfolio launch at the end of May 2027. Lime particles drift gently in the dark; a few new ones fall from the top each day, and the cursor pushes them aside.
 
 ## Develop
 
@@ -17,35 +17,29 @@ Node version: see `.nvmrc`.
 
 ## Preview any moment
 
-How much is lit depends only on the clock. Two URL parameters let you look ahead:
+How many particles there are depends only on the clock. Two URL parameters let you look ahead:
 
 - `?now=2027-03-15T12:00-04:00` starts the clock at that instant (it keeps running from there).
 - `?speed=5000` runs time 5000× faster.
 
-Examples: `/?now=2027-06-01T00:00-04:00` is launch day, fully lit; `/?speed=300` brightens a pixel every second or so, so you can watch the flare.
+Examples: `/?now=2027-05-31T12:00-04:00` is launch week; `/?speed=20000` drops a new particle every half second or so.
 
 ## Settings
 
-- `src/config.ts`: start and deadline, steps per pixel, lighting order, frame size, vignette, brightness curve, flare length, source flicker.
-- `src/styles/global.css`: text colors (`--color-accent` is the fire red), type and layout.
+All in `src/config.ts`:
 
-## The art
+- `START`, `DEADLINE`: the countdown.
+- `PER_DAY`: new particles per day (8: about 1,450 on launch day, one every 3 hours).
+- `RECENT_MS`: on each visit, particles that arrived within this window (a day) fall in from the top, so visitors always see the day's arrivals land.
+- `MOTION`: spring, damping, gravity, and the cursor's radius and force.
 
-`public/scene.png` is the pixel art as 500×281 grey pixels, one per art pixel (colour removed). It is made by `scripts/make-scene.mjs` from the artwork SVG, which is about 20 MB and stays out of the repo:
-
-```sh
-node scripts/make-scene.mjs path/to/art.svg            # rewrites public/scene.png
-node scripts/make-scene.mjs path/to/art.svg --preview  # also writes scene-preview.png
-```
-
-The script expects an SVG of 2×2 squares on a 1000×562 canvas. For other artwork, adjust `W`, `H` and `CELL` in the script, and `SOURCE` in `src/config.ts` (where the light spreads from).
+Colours are in `src/styles/global.css`: `--color-lime` (particles, the date; the logo's bar in `src/assets/logo.svg` matches).
 
 ## How it works
 
-- `src/lib/countdown.ts`: steps taken = elapsed share × total steps, with exact integer math.
-- `src/lib/scene.ts`: splits each pixel into 1–4 brightening steps (brighter pixels take more) and orders all steps by distance from the ladle, with seeded noise, so the light spreads out from the shower and every visitor sees the same picture. The edges fade into the surrounding dark.
-- `src/lib/view.ts`: places the art in the middle of the screen with whole device pixels per art pixel, so it stays crisp; on phones it is larger and sits above the message.
-- `src/render/SparkRenderer.ts`: adds lit steps once onto an offscreen layer, flares each new one, and flickers the source. Runs outside React.
+- `src/lib/countdown.ts`: particles so far = elapsed share × total particles, with exact integer math.
+- `src/lib/particles.ts`: each particle's resting spot, size, opacity and drift, from a seeded random generator, so every visitor sees the same field.
+- `src/render/ParticleRenderer.ts`: canvas drawing and a small physics loop. Each particle drifts around its resting spot on a spring; new ones fall under gravity and land with a small bounce; the cursor (or a finger) pushes particles away within its radius. The loop pauses while the tab is hidden; with reduced motion turned on, particles stay still and new ones just appear.
 - `src/components/Hero.tsx`: logo, message with its faint echo, and the date, with a GSAP intro.
 
 ## Deploy
