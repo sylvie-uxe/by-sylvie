@@ -1,4 +1,5 @@
-// The background brightens from dark to lime as the countdown runs. Colours are '#rrggbb'.
+// The background brightens from dark to lime as the countdown runs. Colours are '#rrggbb' or
+// '#rgb': the build shortens the ones in the stylesheet when it can.
 
 import { progress, type Countdown } from './countdown';
 
@@ -14,7 +15,10 @@ export function daylightAt(t: number, { start, end }: Countdown, { curve, fullMs
   return progress(t, { start, end: end - fullMs }) ** curve;
 }
 
-const channels = (color: string) => [1, 3, 5].map((i) => parseInt(color.slice(i, i + 2), 16));
+function channels(color: string): number[] {
+  const hex = color.length === 4 ? color.replace(/[^#]/g, '$&$&') : color;
+  return [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
+}
 
 /** The colour `amount` (0–1) of the way from one to the other. */
 export function mix(from: string, to: string, amount: number): string {
