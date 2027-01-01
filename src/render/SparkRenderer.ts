@@ -18,18 +18,18 @@ export interface SparkRendererOptions {
 
 /** Flying sparks: white, brightest bucket last. The scene has no colour, only light. */
 const SPARK_COLORS = [
-  'rgba(255, 255, 255, 0.1)',
-  'rgba(255, 255, 255, 0.18)',
-  'rgba(255, 255, 255, 0.3)',
-  'rgba(255, 255, 255, 0.55)',
+  'rgba(255, 255, 255, 0.32)',
+  'rgba(255, 255, 255, 0.5)',
+  'rgba(255, 255, 255, 0.72)',
+  'rgba(255, 255, 255, 0.95)',
 ];
 
 /** Glow (smoke, lit surfaces): dimmer white dots. */
 const GLOW_COLORS = [
-  'rgba(255, 255, 255, 0.07)',
-  'rgba(255, 255, 255, 0.12)',
-  'rgba(255, 255, 255, 0.18)',
-  'rgba(255, 255, 255, 0.28)',
+  'rgba(255, 255, 255, 0.06)',
+  'rgba(255, 255, 255, 0.1)',
+  'rgba(255, 255, 255, 0.15)',
+  'rgba(255, 255, 255, 0.22)',
 ];
 
 const BACKGROUND = '#111111';
@@ -199,17 +199,18 @@ export class SparkRenderer {
     ctx.globalCompositeOperation = 'lighter';
 
     // Streaks run along the direction of the sparks in the reference photo.
-    const streakUnit = Math.max(1, scale * 0.5) * d;
-    const dot = Math.max(1, d * 0.9);
-    ctx.lineWidth = Math.max(1, d * 0.7);
-    ctx.lineCap = 'round';
+    // Short and hairline-thin (one device pixel), so each spark is a crisp point of light.
+    const streakUnit = Math.max(1, scale * 0.55) * d;
+    const dot = Math.max(1, Math.round(d * 0.6));
+    ctx.lineWidth = 1;
+    ctx.lineCap = 'butt';
 
     for (let level = 0; level < LEVELS; level++) {
       ctx.strokeStyle = SPARK_COLORS[level];
       ctx.beginPath();
       for (let i = from; i < to; i++) {
         if (sparks.kind[i] !== SPARK || sparks.level[i] !== level) continue;
-        const len = streakUnit * (1.6 + (i % 5) * 0.7);
+        const len = streakUnit * (1.2 + (i % 4) * 0.6);
         const hx = Math.cos(sparks.angle[i]) * len * 0.5;
         const hy = Math.sin(sparks.angle[i]) * len * 0.5;
         const sx = (ox + sparks.x[i] * scale) * d;

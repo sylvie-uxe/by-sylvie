@@ -22,9 +22,9 @@ const PREVIEW = new URL('../scene-preview.png', import.meta.url);
 
 /** Luminance below this is treated as black (the photo's shadows are not pure black). */
 const BLACK_POINT = 0.07;
-/** How much of the light goes to sparks vs glow. */
-const SPARK_GAIN = 3.2;
-const GLOW_GAIN = 0.55;
+/** How much of the light goes to sparks vs glow. Sparks dominate, so they read as crisp streaks. */
+const SPARK_GAIN = 4.5;
+const GLOW_GAIN = 0.28;
 
 const clamp01 = (v) => Math.min(1, Math.max(0, v));
 
@@ -103,9 +103,9 @@ function orientation(lum) {
       jxy[i] = gx * gy;
     }
   }
-  const sxx = blur(jxx, 4);
-  const syy = blur(jyy, 4);
-  const sxy = blur(jxy, 4);
+  const sxx = blur(jxx, 2.5);
+  const syy = blur(jyy, 2.5);
+  const sxy = blur(jxy, 2.5);
   const angle = new Float32Array(W * H);
   for (let i = 0; i < W * H; i++) {
     // Dominant gradient direction, turned 90°: the direction the streak runs.
@@ -118,14 +118,18 @@ function orientation(lum) {
 
 function buildMap() {
   const lum = loadLuminance();
-  const soft = blur(lum, 5);
+  // A tight blur for spark detection (so sparks land on the photo's own streaks),
+  // a wide one for the glow of smoke and lit surfaces.
+  const near = blur(lum, 1.6);
+  const soft = blur(lum, 6);
   const angle = orientation(lum);
   const spark = new Float32Array(W * H);
   const glow = new Float32Array(W * H);
   for (let i = 0; i < W * H; i++) {
-    const detail = Math.max(0, lum[i] - soft[i]);
-    spark[i] = clamp01(detail * SPARK_GAIN * (0.4 + lum[i]));
-    glow[i] = clamp01(soft[i] ** 1.5 * GLOW_GAIN + lum[i] ** 2.2 * 0.5);
+    const detail = Math.max(0, lum[i] - near[i]) + 0.15 * Math.max(0, near[i] - soft[i]);
+    // Square roots flatten the peaks, so the brightest areas don't pile up into solid white.
+    spark[i] = clamp01(Math.sqrt(clamp01(detail * SPARK_GAIN * (0.3 + lum[i]))) * 0.8);
+    glow[i] = clamp01(Math.sqrt(clamp01(soft[i] ** 1.6 * GLOW_GAIN + lum[i] ** 2.5 * 0.22)) * 0.35);
   }
   return { spark, glow, angle };
 }

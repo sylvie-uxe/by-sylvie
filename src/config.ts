@@ -17,10 +17,11 @@ export const SCENE = { width: 800, height: 450 };
 export const ARC = { x: 410, y: 150 };
 
 /**
- * How many sparks light up over the whole countdown. 150,000 sparks over 182 days
- * is one new spark about every 105 seconds.
+ * How many sparks light up over the whole countdown. 60,000 sparks over 182 days is one
+ * new spark about every 4½ minutes. More sparks light up more often but crowd together
+ * on launch day; fewer stay crisp, with darkness between them.
  */
-export const SPARK_COUNT = 150_000;
+export const SPARK_COUNT = 60_000;
 
 /** Seed for scattering the sparks: the same seed gives every visitor the same picture. */
 export const SPARK_SEED = 2027;
