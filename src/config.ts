@@ -8,10 +8,10 @@ export const START = Date.parse('2026-12-01T00:00:00-05:00');
 export const DEADLINE = Date.parse('2027-06-01T00:00:00-04:00');
 
 /**
- * New particles per day. 40 a day over 182 days is about 7,300 particles on launch day,
- * one new particle every 36 minutes.
+ * New particles per day. 80 a day over 182 days is about 14,600 particles on launch day,
+ * one new particle every 18 minutes.
  */
-export const PER_DAY = 40;
+export const PER_DAY = 80;
 
 /** Seed for where particles rest: the same seed gives every visitor the same picture. */
 export const SEED = 2027;
@@ -22,10 +22,10 @@ export const RECENT_MS = 24 * 60 * 60 * 1000;
 /** The background brightens from dark to lime as the countdown runs. */
 export const DAYLIGHT = {
   /**
-   * How late the light comes. With 2 it is a quarter of the way to lime halfway through the
-   * countdown, and half of the way at 70%. 1 is steady; higher stays dark longer.
+   * How late the light comes. With 6 it stays dark until April, is a third of the way to lime
+   * on May 1 and over half in mid-May. 1 is steady; higher stays dark longer.
    */
-  curve: 2,
+  curve: 6,
   /** The background is fully lime for this long before DEADLINE: the last day. */
   fullMs: 24 * 60 * 60 * 1000,
 };
