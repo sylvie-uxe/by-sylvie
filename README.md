@@ -22,14 +22,14 @@ How many particles there are depends only on the clock. Two URL parameters let y
 - `?now=2027-03-15T12:00-04:00` starts the clock at that instant (it keeps running from there).
 - `?speed=5000` runs time 5000× faster.
 
-Examples: `/?now=2027-05-31T12:00-04:00` is launch week; `/?speed=20000` drops a new particle every half second or so.
+Examples: `/?now=2027-05-31T12:00-04:00` is launch week; `/?speed=4000` drops a new particle every half second or so.
 
 ## Settings
 
 All in `src/config.ts`:
 
 - `START`, `DEADLINE`: the countdown.
-- `PER_DAY`: new particles per day (8: about 1,450 on launch day, one every 3 hours).
+- `PER_DAY`: new particles per day (40: about 7,300 on launch day, one every 36 minutes).
 - `RECENT_MS`: on each visit, particles that arrived within this window (a day) fall in from the top, so visitors always see the day's arrivals land.
 - `MOTION`: spring, damping, gravity, and the cursor's radius and force.
 

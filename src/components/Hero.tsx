@@ -11,7 +11,7 @@ const FONT = '400 1em "Raleway Variable"';
 /** Longest wait for the font before the intro plays anyway, in ms. */
 const FONT_WAIT_MS = 1500;
 
-const LINES = ['Come back when', 'the darkness', 'is gone…'];
+const LINES = ['Time is ticking.', 'Lime is trickling.', 'Come back when the darkness is gone.'];
 
 /**
  * Logo top left, the message in the middle, and the launch date at the bottom.

@@ -26,9 +26,10 @@ const RESTING = 2;
 /** Longest single timer; recomputed after, since timers drift and background tabs are throttled. */
 const MAX_TIMER_MS = 30_000;
 
-/** On load, recent arrivals start falling after this delay, one after another. */
+/** On load, recent arrivals start falling after this delay, one after another, all within ARRIVAL_SPAN_MS. */
 const ARRIVAL_DELAY_MS = 900;
 const ARRIVAL_STAGGER_MS = 260;
+const ARRIVAL_SPAN_MS = 5000;
 
 /** Longest frame step, so a slow frame doesn't fling particles. */
 const MAX_DT = 1 / 30;
@@ -150,6 +151,15 @@ export class ParticleRenderer {
     const now = performance.now();
     const clockNow = this.opts.clock.now();
     let queued = 0;
+    // Spread the day's arrivals over a few seconds, however many there are.
+    let recentCount = 0;
+    if (onLoad) {
+      for (let i = this.arrived; i < target; i++) {
+        const due = cellDueAt(i + 1, this.opts.particles.count, this.opts.countdown);
+        if (clockNow - due < this.opts.recentMs) recentCount++;
+      }
+    }
+    const stagger = Math.min(ARRIVAL_STAGGER_MS, ARRIVAL_SPAN_MS / Math.max(1, recentCount));
     for (let i = this.arrived; i < target; i++) {
       const due = cellDueAt(i + 1, this.opts.particles.count, this.opts.countdown);
       const recent = clockNow - due < this.opts.recentMs;
@@ -160,7 +170,7 @@ export class ParticleRenderer {
         this.py[i] = -10 - (i % 5) * 8;
         this.vx[i] = 0;
         this.vy[i] = 0;
-        this.releaseAt[i] = onLoad ? now + ARRIVAL_DELAY_MS + queued * ARRIVAL_STAGGER_MS : now;
+        this.releaseAt[i] = onLoad ? now + ARRIVAL_DELAY_MS + queued * stagger : now;
         queued++;
       } else {
         this.rest(i);

@@ -8,10 +8,10 @@ export const START = Date.parse('2026-12-01T00:00:00-05:00');
 export const DEADLINE = Date.parse('2027-06-01T00:00:00-04:00');
 
 /**
- * New particles per day. 8 a day over 182 days is about 1,450 particles on launch day,
- * one new particle every 3 hours.
+ * New particles per day. 40 a day over 182 days is about 7,300 particles on launch day,
+ * one new particle every 36 minutes.
  */
-export const PER_DAY = 8;
+export const PER_DAY = 40;
 
 /** Seed for where particles rest: the same seed gives every visitor the same picture. */
 export const SEED = 2027;

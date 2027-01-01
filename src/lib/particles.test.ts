@@ -4,8 +4,9 @@ import { makeParticles, totalParticles } from './particles';
 
 describe('totalParticles', () => {
   it('holds a few particles per day of the countdown', () => {
-    // 182 days minus the daylight-saving hour, 8 a day
+    // 182 days minus the daylight-saving hour
     expect(totalParticles({ start: START, end: DEADLINE }, 8)).toBe(1456);
+    expect(totalParticles({ start: START, end: DEADLINE }, 40)).toBe(7278);
   });
 });
 
