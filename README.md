@@ -42,8 +42,3 @@ Pushing to `main` builds and deploys to GitHub Pages (`.github/workflows/deploy.
 
 One-time setup: repo **Settings → Pages → Build and deployment → Source: GitHub Actions**. The site is then live at https://sylvie-uxe.github.io/by-sylvie/. Vite builds with a relative base (`./`), so the same build also works on a custom domain.
 
-Later, to serve it at by-sylvie.com:
-
-1. **Settings → Pages → Custom domain**: `by-sylvie.com`.
-2. At the domain registrar: apex `A` records to `185.199.108.153`, `185.199.109.153`, `185.199.110.153`, `185.199.111.153` (and `AAAA` records to `2606:50c0:8000::153` through `8003::153`), plus a `www` `CNAME` to `sylvie-uxe.github.io`.
-3. Once the certificate is issued, tick **Enforce HTTPS**.
